@@ -9,9 +9,11 @@ Sistema local de otimização de plano de corte para confecção da **Charth** (
 
 Roda como servidor Python local na porta 5050. Interface HTML no navegador. Sem cloud, sem banco de dados. Operadores de fábrica são os usuários finais — o sistema precisa ser robusto e à prova de erro de operador.
 
-**Stack:** Python 3.10+ · HTML/CSS/JS vanilla · openpyxl · pdfplumber · Windows 10/11
+**Stack:** Python 3.10+ (dev local em 3.14, CI em 3.12) · HTML/CSS/JS vanilla · openpyxl · pdfplumber · numpy · Windows 10/11
 
-**Versão atual:** 2.15.0 (publicada em 24/11/2026: motor exato do single-ref, opções N / N+1 / mapas cheios, alocador de menor compra e as correções da Etapa 6). Push na `main` com `VERSION` novo = deploy na fábrica; subir também `VERSION` no `main.py` (há teste que confere).
+**Versão atual:** 2.15.0 (publicada em 24/11/2026: motor exato do single-ref, opções N / N+1 / mapas cheios, alocador de menor compra e as correções da Etapa 6). Release `v2.15.0` = commit `96f778d`; `main`, `solver-exato` e `origin/*` apontam todos para ele (conferido em 02/12/2026, árvore limpa). Push na `main` com `VERSION` novo = deploy na fábrica; subir também `VERSION` no `main.py` (há teste que confere). Ver "Distribuição e deploy".
+
+**Repositório:** GitHub `diegocharth/pcp-enfesto` — **PÚBLICO** (nunca commitar OPs reais, chave de API nem dados da fábrica; `dados/` e `.claude/` estão no `.gitignore`).
 
 ---
 
@@ -45,17 +47,18 @@ pcp_enfestos/
 ├── launcher.py                ← aplica restauracao/update pendente, inicia main.py
 ├── updater.py                 ← motor de auto-update via GitHub Releases
 ├── versoes.py                 ← snapshots permanentes de versao + restauracao (v2.13)
-├── VERSION                    ← versao atual (ex: "2.13.0")
-├── interface.html             ← UI completa no navegador (~1800 linhas)
+├── VERSION                    ← versao atual (ex: "2.15.0")
+├── interface.html             ← UI completa no navegador (~3300 linhas)
 ├── config.json                ← parâmetros padrão persistentes
 ├── engine/
-│   ├── solver_exato.py        ← motor EXATO do single-ref (padrão no ramo solver-exato)
+│   ├── solver_exato.py        ← motor EXATO do single-ref (padrão desde a v2.15.0)
 │   ├── exato_folhas.py        ← folhas exatas por cor + repartição das 70 folhas entre cores + montagem/MOTOR_ID
 │   ├── exato_fatias.py        ← busca fatiada pelo pool: rodadas curtas, retomada, orçamento de prova
 │   ├── solver.py              ← motor clássico, mantido como RESERVA — NÃO MODIFICAR
 │   ├── paralelo.py            ← pool de processos dos cálculos (tipos: single, exato, multiref)
 │   ├── multiref_pool.py / multiref_local.py ← apoio do solver multi-ref (v2.12)
 │   ├── solver_multiref.py     ← solver multi-referência (v2.9: fix crash; v2.10: n_mapas_max p/ branch-and-bound)
+│   ├── multiref_exato.py      ← Etapa 4: folhas exatas de cada combinação do multi-ref
 │   ├── tolerancia.py          ← regras de desvio permitido por tamanho
 │   ├── mapas.py               ← gerador de composições de encaixe
 │   ├── cache_planos.py        ← cache persistente de resultados + tempos aprendidos (ETA)
@@ -77,12 +80,16 @@ pcp_enfestos/
 │   ├── cores_salvas.json      ← cadastro persistente de cores
 │   ├── parametros_salvos.json ← últimos parâmetros da UI
 │   ├── mapa_cores.json        ← mapeamento cor-fornecedor → cor-comercial (ERP)
-│   └── resultados/            ← planilhas Excel geradas
-└── tests/
-    ├── test_alocador_rolos.py ← 17 testes do motor FFD
-    ├── test_fonte_vexta_pdf.py← 9 testes do parser PDF
-    ├── test_mapa_cores.py     ← 13 testes do mapeamento de cores
-    └── test_updater.py        ← 12 testes do auto-updater
+│   ├── resultados/            ← planilhas Excel geradas
+│   ├── ordens/                ← corpus/gabaritos da bancada (OPs reais — fora do git)
+│   └── _versoes/, logs/, cache_planos.json, tempos_aprendidos.json ← snapshots, logs, cache
+├── tools/                     ← só dev, fora do zip da fábrica
+│   ├── bench/                 ← bancadas: corpus, rodar, opcoes, multiref, alocacao, validador, gabarito_cpsat
+│   ├── make_release_zip.py    ← monta o zip da release (chamado pelo release.yml)
+│   └── anotar_falhas.py       ← CI: falhas do junit viram anotações visíveis sem login
+├── docs/superpowers/          ← specs/planos das frentes A–F (jun/2026); RETOMAR.md parou na v2.12 (jul)
+├── .github/workflows/         ← testes.yml (ramos ≠ main) e release.yml (main + VERSION)
+└── tests/                     ← 28 arquivos test_*.py (pytest) — ver contagem em "Como Testar"
 ```
 
 ---
@@ -106,9 +113,9 @@ python main.py
 
 # Testar rotas
 curl http://localhost:5050/versao
-# → {"versao": "2.8.0"}
+# → {"versao": "2.15.0"}
 
-# Rodar todos os testes (~200, cerca de 4 min)
+# Rodar todos os testes (281 passando em 02/12/2026, ~5,5 min nesta máquina)
 python -m pytest tests/ -q
 
 # Bancada de comparacao dos motores single-ref (fora do zip da fabrica).
@@ -118,31 +125,15 @@ python tools/bench/corpus.py --importar-cache   # monta dados/ordens/bench_corpu
 python tools/bench/rodar.py                     # sai com erro se o exato piorar algum caso
 python tools/bench/opcoes.py                    # opcoes de cada caso pelo caminho de producao (pool)
 python tools/bench/gabarito_cpsat.py            # gabarito OR-Tools: so na maquina de dev, nunca na fabrica
-
-# CI no GitHub: .github/workflows/testes.yml roda a suite (Linux, Python 3.12)
-# em todo envio de ramo que nao seja a main; release.yml roda a mesma suite
-# ANTES de criar a release (teste falhando = nada vai para a fabrica).
+python tools/bench/multiref.py                  # pares multi-ref (validar_multiref); gabarito: gabarito_cpsat.py --multiref
 
 # Bancada do alocador de rolos (alocacoes reais exportadas pela tela)
 python tools/bench/alocacao.py --extrair        # monta dados/ordens/bench_alocacao.json (fora do git)
 python tools/bench/alocacao.py                  # rolo a rolo x atual (compra, rolos, prova)
 python tools/bench/alocacao.py --cpsat 120      # + gabarito CP-SAT por cor (so dev)
-
-# Testar solver diretamente
-python -c "
-import sys, json
-sys.path.insert(0,'.')
-from engine.solver import resolver
-from engine.tolerancia import calcular_limites_grade
-cfg = json.load(open('config.json'))
-cfg.update({'consumo_peca_m':1.0645,'mesa_comprimento_m':10.0,'limite_folhas_padrao':70})
-grade = {'BLUES':{'PP':41,'P':45,'M':25,'G':10},'JAZZ':{'PP':44,'P':55,'M':30,'G':11}}
-tams = ['PP','P','M','G']
-limites = calcular_limites_grade(grade, tams, cfg, {})
-sols = resolver(grade, tams, limites, cfg, print, timeout_s=30)
-for s in sols: print(s['resumo']['n_mapas'],'mapas | dev=',s['resumo']['desvio_total'])
-"
 ```
+
+Testar a tela sem mexer nos dados do Diego: copiar o projeto para o scratchpad, `config.json` sem auto-update e sem `github_repo`, e subir em outra porta (a 5050 é fixa no `main.py`; na cópia, trocar por script — 5057/5058 já usadas assim). CI: ver "Distribuição e deploy".
 
 ---
 
@@ -157,14 +148,12 @@ O `interface.html` já foi corrompido antes por `Set-Content -Encoding utf8` do 
 
 ## Algoritmo do Solver
 
-**Dois motores single-ref** (`config.json → "motor_single"`): `exato` (padrão no código do ramo `solver-exato`) e `classico` (`engine/solver.py`, intocado, reserva). Se o exato falhar, o servidor cai sozinho no clássico. O motor entra na assinatura do cache.
+**Dois motores single-ref** (`config.json → "motor_single"`): `exato` (padrão no código desde a v2.15.0) e `classico` (`engine/solver.py`, intocado, reserva). Se o exato falhar, o servidor cai sozinho no clássico. O motor entra na assinatura do cache.
 
 **Tolerância é restrição dura.** Dentro dela, a regra decidida pelo Diego em 10/11/2026 é:
 1. **Menos enfestos primeiro** — e, no mesmo número de enfestos, menor desvio; com desvio igual, **mapas mais cheios**; depois menor desvio relativo.
 2. **Mostrar sempre a alternativa de 1 enfesto a mais** quando ela reduz o desvio — o operador decide entre menos enfestos e menor desvio.
 3. **Mapas mais cheios com desvio maior nunca são automáticos**: aparecem como opção separada para o operador aprovar.
-
-(O texto antigo deste arquivo dizia "menor desvio = premissa absoluta" e contradizia o código; a regra acima é a que vale.)
 
 **Opções devolvidas pelo motor exato** (`resumo["papel"]`, nesta ordem): `minimo_enfestos` (sempre) · `menor_desvio` (1 enfesto a mais, só se o desvio cair) · `mapas_cheios` (mesmo nº de enfestos, o de menor desvio entre os mais cheios) · `alternativa` (completa até `num_opcoes_saida`). Com `num_opcoes_saida = 1` volta só a primeira. Cada opção traz `rotulo`, `comparacao` (em relação à Opção 1) e `prova`: `provado` (busca completa em todos os mapas) ou `nao_provado` (melhor encontrado no tempo/pool).
 
@@ -196,10 +185,13 @@ O `interface.html` já foi corrompido antes por `Set-Content -Encoding utf8` do 
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/versao` | `{"versao":"2.8.0"}` |
-| GET | `/cores` | Cadastro de cores salvas |
-| GET | `/params` | Últimos parâmetros salvos da UI |
-| GET | `/config_pub` | `{"tem_api_key":bool}` |
+| GET | `/versao` | `{"versao":"2.15.0"}` (o launcher usa para saber se o servidor subiu) |
+| GET | `/versao_completa` | `{"versao", "versao_local"}` |
+| GET / POST | `/cores` · `/salvar_cores` | Cadastro de cores salvas (ler / gravar) |
+| GET / POST | `/params` · `/salvar_params` | Últimos parâmetros da UI (ler / gravar) |
+| GET | `/config_pub` | `{"tem_api_key":bool, "faltando":[libs]}` (biblioteca faltando → aviso na tela) |
+| GET | `/paralelo` | `{"workers":N}` — quantos cálculos simultâneos o pool aguenta |
+| GET | `/baixar` | Download de arquivo gerado (`_content_disposition`, nome UTF-8) |
 | GET | `/progresso` | Mensagens de progresso do cálculo atual |
 | GET | `/encerrar` | Encerra o servidor |
 | GET | `/mapa_cores` | Mapeamento cor-fornecedor → cor-comercial |
@@ -210,8 +202,6 @@ O `interface.html` já foi corrompido antes por `Set-Content -Encoding utf8` do 
 | POST | `/exportar` | Gera .xlsx do resultado do solver |
 | POST | `/exportar_multiref` | Gera .xlsx do resultado multi-ref |
 | POST | `/exportar_particao` | Gera as planilhas de TODAS as partes do agrupamento num único .zip |
-| POST | `/salvar_cores` | Persiste cadastro de cores |
-| POST | `/salvar_params` | Persiste parâmetros da UI |
 | POST | `/upload` | Parse de .xlsx/.csv de ordem de produção |
 | POST | `/upload_imagem` | OCR via Claude API |
 | POST | `/alocar_rolos` | Alocação de rolos (aceita números OU objetos c/ metadados; `considerar_lote`) |
@@ -220,13 +210,9 @@ O `interface.html` já foi corrompido antes por `Set-Content -Encoding utf8` do 
 | POST | `/salvar_mapa_cor` | Salva mapeamento cor-fornecedor → cor-comercial |
 | POST | `/sinalizar_update` | Agenda update para próxima abertura |
 | GET | `/versoes` | Snapshots locais + estado do auto-update (v2.13) |
-| POST | `/restaurar_versao` | Agenda restauração de versão p/ próxima abertura (v2.13) |
-| POST | `/cancelar_restauracao` | Cancela restauração agendada (v2.13) |
-| POST | `/reativar_update` | Religa auto-update após restauração (v2.13) |
-| POST | `/salvar_plano` | Salva plano de corte portátil .plano.json (v2.13) |
-| GET | `/planos_salvos` | Lista planos portáteis salvos (v2.13) |
-| POST | `/carregar_plano` | Carrega plano portátil salvo (v2.13) |
-| POST | `/importar_plano` | Importa arquivo .plano.json enviado pela UI (v2.13) |
+| POST | `/restaurar_versao` · `/cancelar_restauracao` · `/reativar_update` | Agenda/cancela restauração p/ próxima abertura; religa o auto-update depois dela (v2.13) |
+| GET | `/planos_salvos` | Lista planos portáteis `.plano.json` (v2.13) |
+| POST | `/salvar_plano` · `/carregar_plano` · `/importar_plano` | Salva / carrega / importa (arquivo enviado pela UI) plano portátil (v2.13) |
 
 ---
 
@@ -250,26 +236,29 @@ Chave nova no `config.json`: `"motor_single": "exato"` (ou `"classico"` para vol
 
 ```json
 {
-  "versao": "2.3.0",
   "mesa_comprimento_m": 10.0,
   "limite_folhas_padrao": 70,
   "desvio_absoluto_padrao": 4,
   "desvio_percentual_padrao": 20,
   "criterio_combinacao": "MIN",
   "num_opcoes_saida": 2,
+  "motor_single": "exato",
   "anthropic_api_key": "",
-  "margem_seguranca_enfesto_m": 0.10,
-  "folga_incerteza_pct": 0.03,
+  "versao": "...",
+  "margem_seguranca_enfesto_m": 0.1,
+  "folga_incerteza_pct": 0.01,
   "folga_incerteza_m": 0.0,
   "ponta_minima_util_m": 0.5,
-  "alocacao_exata": true,
   "auto_update": true,
-  "github_repo": "SEU_USUARIO/pcp-enfestos",
+  "github_repo": "diegocharth/pcp-enfesto",
   "update_canal": "estavel"
 }
 ```
 
-Para ativar auto-update: preencher `github_repo` com o repositório real (ex: `"charth/pcp-enfestos"`).
+- `config.json` é versionado com a chave **vazia** — a chave real só na máquina (o updater preserva o `config.json`; os snapshots de versão o deixam de fora). Nunca commitar chave preenchida.
+- `versao` no arquivo é legado (está em "2.9.0") e não manda em nada: o servidor usa a constante `VERSION` do `main.py` (e a põe no Excel exportado).
+- `alocacao_exata` não está no arquivo: ausente = ligado; `false` volta ao alocador rolo a rolo. Também opcionais, lidas no boot: `prioridade_cpu` e `max_processos_calculo` (pool de `engine/paralelo.py`).
+- Folga de incerteza padrão **1%** desde 21/08/2026 (campo aceita 0%).
 
 ---
 
@@ -291,6 +280,36 @@ grade = {
     'VANILLA': {'PP':49,'P':51,'M':27,'G':9},
 }
 ```
+
+---
+
+## Distribuição e deploy
+
+- **Fluxo de trabalho:** desenvolver num ramo (o último foi `solver-exato`); `testes.yml` roda a suíte no Linux em todo push de ramo ≠ `main`. Publicar = merge na `main` + `VERSION` **e** `main.VERSION` novos + push → `release.yml` roda a suíte e, verde, cria a Release `vX.Y.Z` com o zip de `tools/make_release_zip.py` (sem `dados/`, `tools/`, `.github/`, caches). **Deploy só com aprovação explícita do Diego.**
+- **Fábrica:** `PCP_Enfestos.vbs` → `launcher.py` → `updater.py` consulta a Latest Release (`github_repo`, canal `estavel`), baixa e aplica em silêncio, sobe `main.py`; se o servidor não responder em `/versao` depois do update → rollback automático. Preservados no update: `config.json`, `dados/`, o próprio `.vbs`. Máquina abaixo da 2.10.1 precisa de UMA atualização manual (recopiar a pasta / re-rodar `INSTALAR.bat`).
+- **Voltar versão:** seção "Versões e restauração" da tela (`versoes.py`, snapshots em `dados/_versoes/`, restauração na próxima abertura e auto-update pausado até religar). Sem trocar versão: `"motor_single": "classico"` ou `"alocacao_exata": false`.
+- **Daqui da máquina de dev:** `gh` não está instalado — acompanhar o Actions pela API pública com `curl` (logs exigem login; por isso as falhas saem como anotações). Comandos de shell com mais de ~8 mil caracteres falham: gravar scripts em arquivo.
+
+---
+
+## Estado, decisões e próximos passos (02/12/2026)
+
+**Em andamento:** nada. Última entrega: v2.15.0 (24/11). Nenhum commit depois dela.
+
+**Decisões do Diego que não se reabrem sem ele:**
+- OR-Tools **não** vai para a fábrica (motor em Python puro; OR-Tools só como gabarito em `tools/bench/`).
+- Ponta de rolo é reaproveitada **só dentro do mesmo plano de corte**. Estoque persistente de pontas entre OPs ("Frente G") foi feito e **revertido** a pedido dele — não reintroduzir.
+- Multi-ref é usado "às vezes": prioridade menor que o single-ref.
+- Regra de ranqueamento: ver "Algoritmo do Solver" (menos enfestos → +1 enfesto se reduzir desvio → mapas cheios só com aprovação).
+
+**Limites conhecidos:** opção de +1 enfesto com 4+ enfestos ou 9 pç/mapa sai "nao_provado" e pode ficar longe do ótimo (gasta o teto de 20 s dessa busca); multi-ref em pares difíceis (ver Etapa 4); rolo a rolo lento com camadas curtas + rolos de 100+ m.
+
+**Próximos passos (cada um precisa de aprovação própria):**
+- [ ] Acompanhar a primeira semana de uso da 2.15.0 na fábrica
+- [ ] Selo "compra mínima provada" na tela/Excel da alocação
+- [ ] Jobs no servidor para usar todos os núcleos no multi-ref — depende de saber quantos núcleos têm as máquinas da fábrica (pergunta pendente)
+- [ ] Limite estrutural do multi-ref (exigiria método de outra classe)
+- [ ] `fonte_sisplan.py` segue stub (ERP Sisplan não integrado)
 
 ---
 
