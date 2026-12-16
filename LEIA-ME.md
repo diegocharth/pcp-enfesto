@@ -1,6 +1,6 @@
 # Enfestos Charth — Guia Rápido
 
-Versão 2.15.0 — Charth
+Versão 2.15.1 — Charth
 
 ---
 
@@ -35,8 +35,9 @@ Dê duplo clique em **`iniciar_visivel.bat`** — uma janela preta vai aparecer 
   aparecem como opção separada, para você aprovar. O selo **"Ótimo provado"**
   indica que, dentro da tolerância, não existe plano melhor para aquela opção
 - **Múltiplas referências** — clique em "+ Nova referência" para combinar peças
-- **Exportar planilha** — clique em "Exportar (.xlsx)" após calcular
-- **Upload de ordem de produção** — arraste um arquivo .xlsx ou .csv
+- **Exportar planilha** — clique em "Exportar Planilha (.xlsx)" após calcular
+- **Exemplo Charth** — carrega uma grade pronta para treinar. Não altera o seu
+  cadastro de cores; feche e abra o sistema antes de lançar uma OP de verdade
 - **Alocação de Rolos** — seção no final da página para distribuir rolos por cor.
   O sistema procura a **menor compra de tecido** possível; em planos combinados
   grandes a alocação pode levar alguns segundos. Se a grade ou os parâmetros
@@ -54,17 +55,11 @@ Dê duplo clique em **`iniciar_visivel.bat`** — uma janela preta vai aparecer 
 
 ---
 
-## Para usar upload de fotos da ordem (OCR)
-
-Abra o arquivo `config.json` na pasta do sistema e preencha:
-```
-"anthropic_api_key": "sua-chave-aqui"
-```
-Chave disponível em: console.anthropic.com
-
----
-
 ## Precisa de ajuda?
+
+O passo a passo completo, com exemplos e quando escolher cada opção, está no
+**Guia PCP Enfestos** (PDF) que o Diego distribui. Dúvidas: fale com o Diego.
+
 
 Se o sistema avisar que faltam bibliotecas, feche-o e rode `INSTALAR.bat` de novo.
 
