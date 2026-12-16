@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-PCP Enfestos v2.15.0
+PCP Enfestos v2.15.1
 Changelog:
+  v2.15.1 - "Exemplo Charth" nao apaga mais o cadastro de cores (o exemplo so
+            mostra as cores dele na tela, sem salvar no cadastro).
   v2.15.0 - MOTOR EXATO + ALOCADOR DE MENOR COMPRA + CONFIABILIDADE.
             (1) Plano de 1 referencia com motor exato (folhas exatas por cor,
             todos os mapas): menos enfestos e menos desvio onde o motor antigo
@@ -134,7 +136,7 @@ from urllib.parse import urlparse
 BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
-VERSION      = "2.15.0"
+VERSION      = "2.15.1"
 CORES_FILE        = os.path.join(BASE_DIR, "dados", "cores_salvas.json")
 PARAMS_FILE       = os.path.join(BASE_DIR, "dados", "parametros_salvos.json")
 PID_FILE          = os.path.join(BASE_DIR, "dados", "servidor.pid")

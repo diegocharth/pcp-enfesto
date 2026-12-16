@@ -11,7 +11,7 @@ Roda como servidor Python local na porta 5050. Interface HTML no navegador. Sem 
 
 **Stack:** Python 3.10+ (dev local em 3.14, CI em 3.12) · HTML/CSS/JS vanilla · openpyxl · pdfplumber · numpy · Windows 10/11
 
-**Versão atual:** 2.15.0 (publicada em 24/11/2026: motor exato do single-ref, opções N / N+1 / mapas cheios, alocador de menor compra e as correções da Etapa 6). Release `v2.15.0` = commit `96f778d`; `main`, `solver-exato` e `origin/*` apontam todos para ele (conferido em 02/12/2026, árvore limpa). Push na `main` com `VERSION` novo = deploy na fábrica; subir também `VERSION` no `main.py` (há teste que confere). Ver "Distribuição e deploy".
+**Versão atual:** 2.15.1 (publicada em 16/12/2026). Ela corrige o "Exemplo Charth", que apagava o cadastro de cores. A 2.15.0 foi publicada em 24/11/2026, com o motor exato do single-ref, as opções N / N+1 / mapas cheios, o alocador de menor compra e as correções da Etapa 6. O commit da release `v2.15.0` é o `96f778d`. A release `v2.15.1` é o commit "release: v2.15.1", e `main` e `solver-exato` apontam para ele. Push na `main` com `VERSION` novo = deploy na fábrica; subir também `VERSION` no `main.py` (há teste que confere). Ver "Distribuição e deploy".
 
 **Repositório:** GitHub `diegocharth/pcp-enfesto` — **PÚBLICO** (nunca commitar OPs reais, chave de API nem dados da fábrica; `dados/` e `.claude/` estão no `.gitignore`).
 
