@@ -103,8 +103,6 @@ input:focus,select:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 2p
 .ridx{background:var(--ac);color:#fff;border-radius:99px;font-size:9px;font-weight:700;padding:1px 5px}
 .ibox{background:var(--inb);border:1px solid #aed6f1;border-radius:var(--r);padding:8px 12px;font-size:11px;color:var(--in);margin-bottom:9px;line-height:1.6}
 .ibox b{font-weight:600}
-.uzone{border:2px dashed var(--bd2);border-radius:var(--r);padding:20px;text-align:center;cursor:pointer;transition:.2s;font-size:12px;color:var(--tx2)}
-.uzone:hover,.uzone.drag{border-color:var(--ac);background:var(--acl);color:var(--ac)}
 .cmp-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px}
 .cmp-table th{background:var(--ac);color:#fff;padding:5px 7px;font-size:10px;text-align:center}
 .cmp-table th:first-child{text-align:left;min-width:90px}
@@ -114,8 +112,6 @@ input:focus,select:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 2p
 .cmp-melhor{color:var(--ok);font-weight:700}.cmp-pior{color:var(--er);font-weight:600}
 .cmp-table .tot-g td{background:var(--acl)!important;font-weight:700;color:var(--ac)}
 /* api key box */
-.api-box{background:#fffbf0;border:1px solid #f0d080;border-radius:var(--r);padding:8px 12px;font-size:11px;color:#5a4000;margin-top:8px;line-height:1.6;display:none}
-.api-box b{font-weight:600}
 /* cadastro de cores */
 .cores-grid{display:flex;flex-wrap:wrap;gap:4px;min-height:30px;padding:6px;background:var(--sf2);border-radius:var(--r);border:1px solid var(--bd)}
 .cor-item{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:99px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:.15s}
@@ -451,8 +447,6 @@ window.onload = async () => {
     var avLib = _avisoBibliotecas(d.faltando || []);
     var bxLib = document.getElementById('libs-banner');
     if (avLib && bxLib) { bxLib.textContent = avLib; bxLib.style.display = 'block'; }
-    var apiBox = document.getElementById('api-box');
-    if (!d.tem_api_key && apiBox) apiBox.style.display='block';
   } catch(e){}
 };
 
@@ -678,64 +672,6 @@ async function salvarCores() {
       body: JSON.stringify({cores: _cadastroParaSalvar()})
     });
   } catch(e) {}
-}
-
-// ── Upload ────────────────────────────────────────────────────────────────────
-function handleDrop(e) {
-  e.preventDefault(); document.getElementById('uzone').classList.remove('drag');
-  const f=e.dataTransfer.files[0]; if(f) handleFile(f);
-}
-async function handleFile(file) {
-  if(!file) return;
-  const st=document.getElementById('upload-st');
-  st.textContent=`\u23F3 Processando ${file.name}...`;
-  const isImg=/\.(jpg|jpeg|png)$/i.test(file.name);
-  const reader=new FileReader();
-  reader.onload=async(e)=>{
-    const b64=isImg
-      ? btoa(String.fromCharCode(...new Uint8Array(e.target.result)))
-      : btoa(String.fromCharCode(...new Uint8Array(e.target.result)));
-    const mime=file.name.endsWith('.png')?'image/png':'image/jpeg';
-    try{
-      const rota=isImg?'/upload_imagem':'/upload';
-      const payload=isImg
-        ? {nome:file.name,dados:b64,mime}
-        : {nome:file.name,dados:b64};
-      const resp=await fetch(rota,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      const data=await resp.json();
-      if(data.erro){st.textContent='❌ '+data.erro;return;}
-      aplicarUpload(data, file.name);
-      st.innerHTML=`✅ ${data.n_cores} cores importadas de <b>${file.name}</b>`;
-    }catch(err){st.textContent='❌ Erro: '+err.message;}
-  };
-  reader.readAsArrayBuffer(file);
-}
-function aplicarUpload(data, filename) {
-  // Tamanhos
-  if(data.tamanhos?.length){
-    data.tamanhos.forEach(t=>{ if(!tamanhos.includes(t)) tamanhos=[...tamanhos,t].sort((a,b)=>TAMS_PADRAO.indexOf(a)-TAMS_PADRAO.indexOf(b)); });
-    renderTams(); renderTol();
-  }
-  // Cores
-  Object.keys(data.grade).forEach(c=>{
-    if(!cadastroCores.includes(c)) cadastroCores.push(c);
-    _coresSoExemplo = _coresSoExemplo.filter(x => x !== c);
-    if(!cores.includes(c)) cores.push(c);
-  });
-  renderCoresGrid(); renderCoresGerenciar(); salvarCores();
-  // Grade na ref ativa
-  const ref=refs.find(r=>r.id===refAtiva);
-  if(ref){
-    if(data.referencia) ref.nome=data.referencia;
-    Object.entries(data.grade).forEach(([c,qtds])=>{
-      if(!ref.grade[c]) ref.grade[c]={};
-      Object.entries(qtds).forEach(([t,v])=>{ref.grade[c][t]=v;});
-    });
-    refs.forEach(r=>{
-      cores.forEach(c=>{ if(!r.grade[c]){r.grade[c]={};tamanhos.forEach(t=>{r.grade[c][t]=0;});} });
-    });
-    renderPanel(refAtiva);
-  }
 }
 
 // ── Referências ───────────────────────────────────────────────────────────────
@@ -2119,7 +2055,6 @@ function limpar(){
   document.getElementById('pb').style.display='none';
   document.getElementById('rb').style.display='none';
   document.getElementById('sg').textContent='';
-  var upSt=document.getElementById('upload-st'); if(upSt) upSt.textContent='';
   document.getElementById('info-refs').textContent='';
   resultado=null;
   window._resultadoMulti=null;

@@ -44,7 +44,7 @@ CONGELADO_ARQ = os.path.join(BASE_DIR, "dados", "_update_pausado.json")
 _EXCLUIR_DIRS = {"dados", "__pycache__", ".git", ".pytest_cache", "build",
                  ".claude", "node_modules"}
 _EXCLUIR_EXT  = {".pyc", ".pyo"}
-# config.json fica FORA do snapshot: contem segredo (anthropic_api_key) e a
+# config.json fica FORA do snapshot: e da maquina (pode ter segredo) e a
 # restauracao o preserva de qualquer forma (regra PRESERVAR do updater).
 _EXCLUIR_ARQS = {"config.json"}
 

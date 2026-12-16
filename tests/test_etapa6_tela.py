@@ -136,7 +136,7 @@ function renderTams(){} function renderTol(){} async function carregarDados(){}
 function addRef(){} function atualizarCoresAlocacao(){} function verificarUpdate(){}
 function setTimeout(){}
 async function fetch(url){ return {json: async function(){
-  return url === '/config_pub' ? {tem_api_key: false, faltando: ['numpy']} : {versao: 'x'}; }}; }
+  return url === '/config_pub' ? {faltando: ['numpy']} : {versao: 'x'}; }}; }
 ''' + _js(["_avisoBibliotecas"]) + "\nvar onload = async () => {" + _onload() + r'''
 };
 onload().then(function(){ var b = _els['libs-banner'];

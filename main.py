@@ -172,7 +172,7 @@ _log = _setup_logger()
 
 # Importações lazy para evitar erro de startup
 def _importar():
-    global resolver, calcular_limites_grade, exportar_xlsx, parse_arquivo, extrair_grade_de_imagem
+    global resolver, calcular_limites_grade, exportar_xlsx
     global resolver_multiref, exportar_multiref_xlsx
     global alocar_rolos_fn, exportar_alocacao_xlsx
     global obter_fonte_rolos, aplicar_mapa_cores, resolver_cor_fn, adicionar_mapeamento_fn
@@ -188,8 +188,6 @@ def _importar():
     from exportar.export_xlsx       import exportar as exportar_xlsx
     from exportar.export_xlsx       import exportar_multiref as exportar_multiref_xlsx
     from exportar.export_xlsx       import exportar_alocacao as exportar_alocacao_xlsx
-    from exportar.upload_parser     import parse_arquivo
-    from exportar.upload_parser_img import extrair_grade_de_imagem
     from engine.solver_multiref     import resolver_multiref
     from engine.solver_multiref     import MOTOR_ID as MOTOR_MULTIREF_ID
     from engine.alocador_rolos      import alocar_rolos as alocar_rolos_fn
@@ -444,9 +442,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/params":
             self._send(200, carregar_params_salvos())
         elif path == "/config_pub":
-            cfg = carregar_config()
-            self._send(200, {"tem_api_key": bool(cfg.get("anthropic_api_key","").strip()),
-                             "faltando": _libs_faltando()})
+            self._send(200, {"faltando": _libs_faltando()})
         elif path == "/progresso":
             from urllib.parse import parse_qs
             job = (parse_qs(urlparse(self.path).query).get("job") or [""])[0]
@@ -497,8 +493,6 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/exportar_particao":  self._exportar_particao(json.loads(body))
             elif path == "/salvar_cores":       self._salvar_cores(json.loads(body))
             elif path == "/salvar_params":      self._salvar_params(json.loads(body))
-            elif path == "/upload":             self._upload(json.loads(body))
-            elif path == "/upload_imagem":      self._upload_imagem(json.loads(body))
             elif path == "/alocar_rolos":       self._alocar_rolos(json.loads(body))
             elif path == "/exportar_alocacao":  self._exportar_alocacao(json.loads(body))
             elif path == "/importar_rolos":     self._importar_rolos(json.loads(body))
@@ -730,18 +724,6 @@ class Handler(BaseHTTPRequestHandler):
             params_atuais.update(p)
             salvar_params(params_atuais)
         self._send(200, {"ok": True})
-
-    def _upload(self, p):
-        nome     = p.get("nome", "arquivo.xlsx")
-        conteudo = base64.b64decode(p.get("dados", ""))
-        self._send(200, parse_arquivo(nome, conteudo))
-
-    def _upload_imagem(self, p):
-        cfg     = carregar_config()
-        api_key = cfg.get("anthropic_api_key", "").strip()
-        b64data = p.get("dados", "")
-        mime    = p.get("mime", "image/jpeg")
-        self._send(200, extrair_grade_de_imagem(b64data, mime, api_key))
 
     def _calcular_grupo(self, p):
         """Solver multi-ref: cada ref tem sua própria composição no enfesto combinado."""

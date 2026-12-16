@@ -73,9 +73,7 @@ pcp_enfestos/
 │       ├── mapa_cores.py      ← mapeamento cor-fornecedor → cor-comercial
 │       └── registry.py        ← detecta o formato do PDF pelo CONTEUDO (v2.13)
 ├── exportar/
-│   ├── export_xlsx.py         ← gera planilha Excel (resultado solver + alocação)
-│   ├── upload_parser.py       ← lê .xlsx/.csv de ordens de produção
-│   └── upload_parser_img.py   ← OCR via Claude API (foto da ordem)
+│   └── export_xlsx.py         ← gera planilha Excel (resultado solver + alocação)
 ├── dados/
 │   ├── cores_salvas.json      ← cadastro persistente de cores
 │   ├── parametros_salvos.json ← últimos parâmetros da UI
@@ -189,7 +187,7 @@ O `interface.html` já foi corrompido antes por `Set-Content -Encoding utf8` do 
 | GET | `/versao_completa` | `{"versao", "versao_local"}` |
 | GET / POST | `/cores` · `/salvar_cores` | Cadastro de cores salvas (ler / gravar) |
 | GET / POST | `/params` · `/salvar_params` | Últimos parâmetros da UI (ler / gravar) |
-| GET | `/config_pub` | `{"tem_api_key":bool, "faltando":[libs]}` (biblioteca faltando → aviso na tela) |
+| GET | `/config_pub` | `{"faltando":[libs]}` (biblioteca faltando → aviso na tela) |
 | GET | `/paralelo` | `{"workers":N}` — quantos cálculos simultâneos o pool aguenta |
 | GET | `/baixar` | Download de arquivo gerado (`_content_disposition`, nome UTF-8) |
 | GET | `/progresso` | Mensagens de progresso do cálculo atual |
@@ -202,8 +200,6 @@ O `interface.html` já foi corrompido antes por `Set-Content -Encoding utf8` do 
 | POST | `/exportar` | Gera .xlsx do resultado do solver |
 | POST | `/exportar_multiref` | Gera .xlsx do resultado multi-ref |
 | POST | `/exportar_particao` | Gera as planilhas de TODAS as partes do agrupamento num único .zip |
-| POST | `/upload` | Parse de .xlsx/.csv de ordem de produção |
-| POST | `/upload_imagem` | OCR via Claude API |
 | POST | `/alocar_rolos` | Alocação de rolos (aceita números OU objetos c/ metadados; `considerar_lote`) |
 | POST | `/exportar_alocacao` | Gera .xlsx da alocação de rolos |
 | POST | `/importar_rolos` | Importa rolos de PDF do ERP (2 formatos Vexta, detecção automática) |
@@ -243,7 +239,6 @@ Chave nova no `config.json`: `"motor_single": "exato"` (ou `"classico"` para vol
   "criterio_combinacao": "MIN",
   "num_opcoes_saida": 2,
   "motor_single": "exato",
-  "anthropic_api_key": "",
   "versao": "...",
   "margem_seguranca_enfesto_m": 0.1,
   "folga_incerteza_pct": 0.01,
@@ -255,7 +250,7 @@ Chave nova no `config.json`: `"motor_single": "exato"` (ou `"classico"` para vol
 }
 ```
 
-- `config.json` é versionado com a chave **vazia** — a chave real só na máquina (o updater preserva o `config.json`; os snapshots de versão o deixam de fora). Nunca commitar chave preenchida.
+- O `config.json` é de cada máquina: o updater preserva o arquivo e os snapshots de versão o deixam de fora. A `anthropic_api_key` saiu em 16/12/2026, junto com o OCR. Nas máquinas antigas ela ainda pode estar no arquivo, mas não é mais lida. Nunca commitar segredo nele.
 - `versao` no arquivo é legado (está em "2.9.0") e não manda em nada: o servidor usa a constante `VERSION` do `main.py` (e a põe no Excel exportado).
 - `alocacao_exata` não está no arquivo: ausente = ligado; `false` volta ao alocador rolo a rolo. Também opcionais, lidas no boot: `prioridade_cpu` e `max_processos_calculo` (pool de `engine/paralelo.py`).
 - Folga de incerteza padrão **1%** desde 21/08/2026 (campo aceita 0%).
@@ -306,7 +301,7 @@ grade = {
 
 **Corrigido em 16/12/2026 (publicado na v2.15.1):** "Exemplo Charth" apagava o cadastro de cores. Ele zerava o `cadastroCores` e o próximo `salvarCores` (incluir/remover cor) gravava só as 6 cores do exemplo. Agora o exemplo não mexe no cadastro: só acrescenta na tela as cores dele que faltam, guardadas em `_coresSoExemplo`, e ativa só as 6. `salvarCores` grava `_cadastroParaSalvar()`, que é o cadastro sem essas cores. O `/calcular` recebe `cores_nao_salvar` e não as junta no `cores_salvas.json`. Se o usuário incluir à mão uma cor do exemplo, ela vira permanente. Testes em `tests/test_exemplo_cores.py`. Também foi testado de ponta a ponta numa cópia isolada (cadastro → exemplo → +cor/−cor → calcular → reabrir): o cadastro ficou intacto.
 
-**LEIA-ME revisado (16/12/2026):** tirei a importação de pedido (xlsx/csv/foto OCR) e a seção da chave da Anthropic, porque não existem mais na tela. O código delas continua morto no `interface.html` (`handleFile`) e no `main.py` (`/upload`, `/upload_imagem`). Corrigi o nome do botão de exportar, incluí o "Exemplo Charth" e apontei para o Guia em PDF. O texto foi para o `main`, mas as máquinas da fábrica só recebem esse LEIA-ME na próxima release, já que o zip só é gerado quando o `VERSION` muda.
+**LEIA-ME revisado e código morto removido (16/12/2026):** a importação de pedido (xlsx/csv/foto OCR) não existia mais na tela. Saiu do LEIA-ME, onde também corrigi o nome do botão de exportar, incluí o "Exemplo Charth" e apontei para o Guia em PDF. Saiu também do código: `handleDrop`/`handleFile`/`aplicarUpload`, o CSS `.uzone`/`.api-box`, as rotas `/upload` e `/upload_imagem`, os arquivos `exportar/upload_parser*.py`, o `tem_api_key` do `/config_pub` e a `anthropic_api_key` do `config.json`. O sistema não usa mais nenhuma API externa. Na fábrica, os arquivos antigos podem ficar órfãos depois do update (o updater não apaga arquivos), mas isso é inofensivo. Essas mudanças entram na próxima release.
 
 **Manual de uso (16/12/2026):** `..\manual\` (fora do repo, que é público): `guia.html` + `img/` + `Guia PCP Enfestos (dez-2026).pdf`, 9 páginas no molde do guia da Calculadora de Compra. Prints tirados de uma cópia isolada do sistema (porta 5058) com a Blazer Isadora (`tests/test_revisao_ramo.py`) e uma "Saia Isadora" inventada para o exemplo multi-ref (juntas 3 enfestos, separadas 4). Regerar o PDF: Edge `--headless=new --no-pdf-header-footer --print-to-pdf=...` sobre o `guia.html`. Ao mudar a tela, atualizar os prints e o texto.
 
