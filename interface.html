@@ -569,6 +569,13 @@ function lerRegras() {
 // cores = subset ativo para o cálculo atual
 
 let cadastroCores = [];
+// Cores que so estao na tela por causa do "Exemplo Charth": nunca vao para o
+// cadastro salvo (antes o exemplo zerava o cadastro e o proximo salvamento
+// gravava so as 6 cores do exemplo por cima das cores reais).
+let _coresSoExemplo = [];
+function _cadastroParaSalvar() {
+  return cadastroCores.filter(c => !_coresSoExemplo.includes(c));
+}
 
 function toggleCadastroCores() {
   const p = document.getElementById('cadastro-panel');
@@ -584,6 +591,11 @@ function toggleCadastroCores() {
 function addCorCadastro() {
   const inp = document.getElementById('nova-cor');
   const nome = inp.value.trim().toUpperCase();
+  if (nome && _coresSoExemplo.includes(nome)) {
+    // cor do exemplo que o usuario quer de verdade: passa a ser do cadastro
+    _coresSoExemplo = _coresSoExemplo.filter(x => x !== nome);
+    inp.value=''; renderCoresGerenciar(); salvarCores(); return;
+  }
   if (!nome || cadastroCores.includes(nome)) { inp.value=''; return; }
   cadastroCores.push(nome);
   if (!cores.includes(nome)) cores.push(nome);
@@ -596,6 +608,7 @@ function addCorCadastro() {
 
 function removerCorCadastro(c) {
   cadastroCores = cadastroCores.filter(x => x !== c);
+  _coresSoExemplo = _coresSoExemplo.filter(x => x !== c);
   cores = cores.filter(x => x !== c);
   refs.forEach(r => delete r.grade[c]);
   renderCoresGrid();
@@ -662,7 +675,7 @@ async function salvarCores() {
   try {
     await fetch('/salvar_cores', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({cores: cadastroCores})
+      body: JSON.stringify({cores: _cadastroParaSalvar()})
     });
   } catch(e) {}
 }
@@ -706,6 +719,7 @@ function aplicarUpload(data, filename) {
   // Cores
   Object.keys(data.grade).forEach(c=>{
     if(!cadastroCores.includes(c)) cadastroCores.push(c);
+    _coresSoExemplo = _coresSoExemplo.filter(x => x !== c);
     if(!cores.includes(c)) cores.push(c);
   });
   renderCoresGrid(); renderCoresGerenciar(); salvarCores();
@@ -881,9 +895,11 @@ function updNome(id,nome){
 function carregarExemplo(){
   cores=[]; refs=[]; pid=1; document.getElementById('ref-body').innerHTML='';
   tamanhos=['XPP','PP','P','M','G']; renderTams(); renderTol();
-  cadastroCores = [];
+  // Nao mexe no cadastro real: so acrescenta (sem salvar) as cores do exemplo
+  // que ainda nao existem nele, e ativa apenas as 6 cores do exemplo.
   ['BLUES','JAZZ','PRETO','SAMBA','VALSA','VANILLA'].forEach(c=>{
-    cadastroCores.push(c); cores.push(c);
+    if(!cadastroCores.includes(c)){ cadastroCores.push(c); if(!_coresSoExemplo.includes(c)) _coresSoExemplo.push(c); }
+    cores.push(c);
   });
   renderCoresGrid(); renderCoresGerenciar();
   addRef('SS27 — REF 001');
@@ -1111,7 +1127,7 @@ async function calcular(){
 
   // timeout_ui = valor digitado; sobrevive ao override por-ref ({...baseParams, timeout:tI})
   // para que o backend salve o timeout da UI, nao o estrangulado por referencia.
-  const baseParams={mesa,max_folhas,num_opcoes,tol_abs,tol_pct,criterio,timeout,timeout_ui:timeout,tamanhos,regras_especiais:regras,job_id:JOB_ID};
+  const baseParams={mesa,max_folhas,num_opcoes,tol_abs,tol_pct,criterio,timeout,timeout_ui:timeout,tamanhos,regras_especiais:regras,job_id:JOB_ID,cores_nao_salvar:[..._coresSoExemplo]};
 
   // ── Multi-referência: testa todos os agrupamentos possíveis ──
   if(refs.length > 1){
@@ -1344,7 +1360,7 @@ async function calcular(){
     return;
   }
   const consumo=consumos[0];
-  const payload={referencia,consumo,mesa,max_folhas,num_opcoes,tol_abs,tol_pct,criterio,timeout,tamanhos,grade,regras_especiais:regras,min_n_mapas:1,skip_combos:0,job_id:JOB_ID};
+  const payload={referencia,consumo,mesa,max_folhas,num_opcoes,tol_abs,tol_pct,criterio,timeout,tamanhos,grade,regras_especiais:regras,min_n_mapas:1,skip_combos:0,job_id:JOB_ID,cores_nao_salvar:[..._coresSoExemplo]};
 
   // ── Retomada reutilizável: re-arma o botão Continuar a cada timeout ──
   async function continuarBusca(proxN, skipC){

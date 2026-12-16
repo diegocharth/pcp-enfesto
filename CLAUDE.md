@@ -115,7 +115,7 @@ python main.py
 curl http://localhost:5050/versao
 # → {"versao": "2.15.0"}
 
-# Rodar todos os testes (281 passando em 02/12/2026, ~5,5 min nesta máquina)
+# Rodar todos os testes (285 passando em 16/12/2026, ~5,5 min nesta máquina)
 python -m pytest tests/ -q
 
 # Bancada de comparacao dos motores single-ref (fora do zip da fabrica).
@@ -303,6 +303,13 @@ grade = {
 - Regra de ranqueamento: ver "Algoritmo do Solver" (menos enfestos → +1 enfesto se reduzir desvio → mapas cheios só com aprovação).
 
 **Limites conhecidos:** opção de +1 enfesto com 4+ enfestos ou 9 pç/mapa sai "nao_provado" e pode ficar longe do ótimo (gasta o teto de 20 s dessa busca); multi-ref em pares difíceis (ver Etapa 4); rolo a rolo lento com camadas curtas + rolos de 100+ m.
+
+**Corrigido em 16/12/2026 (ainda não publicado — vai na próxima versão):** "Exemplo Charth" apagava o cadastro de cores. Ele zerava o `cadastroCores` e o próximo `salvarCores` (incluir/remover cor) gravava só as 6 cores do exemplo. Agora o exemplo não mexe no cadastro: só acrescenta na tela as cores dele que faltam, guardadas em `_coresSoExemplo`, e ativa só as 6. `salvarCores` grava `_cadastroParaSalvar()`, que é o cadastro sem essas cores. O `/calcular` recebe `cores_nao_salvar` e não as junta no `cores_salvas.json`. Se o usuário incluir à mão uma cor do exemplo, ela vira permanente. Testes em `tests/test_exemplo_cores.py`. Também foi testado de ponta a ponta numa cópia isolada (cadastro → exemplo → +cor/−cor → calcular → reabrir): o cadastro ficou intacto.
+
+**Achado e não corrigido (16/12/2026):**
+- `LEIA-ME.md` ainda cita a importação de pedido (xlsx/csv/foto), que não existe mais na tela (código morto em `interface.html`).
+
+**Manual de uso (16/12/2026):** `..\manual\` (fora do repo, que é público): `guia.html` + `img/` + `Guia PCP Enfestos (dez-2026).pdf`, 9 páginas no molde do guia da Calculadora de Compra. Prints tirados de uma cópia isolada do sistema (porta 5058) com a Blazer Isadora (`tests/test_revisao_ramo.py`) e uma "Saia Isadora" inventada para o exemplo multi-ref (juntas 3 enfestos, separadas 4). Regerar o PDF: Edge `--headless=new --no-pdf-header-footer --print-to-pdf=...` sobre o `guia.html`. Ao mudar a tela, atualizar os prints e o texto.
 
 **Próximos passos (cada um precisa de aprovação própria):**
 - [ ] Acompanhar a primeira semana de uso da 2.15.0 na fábrica

@@ -558,6 +558,12 @@ class Handler(BaseHTTPRequestHandler):
             # Salvar cores usadas (extrair só a cor, sem prefixo "Ref|Cor")
             cores_brutas = list(grade.keys())
             cores_limpas = list({c.split("|")[-1] for c in cores_brutas})
+            # Cores que so estao na tela por causa do "Exemplo Charth" nao
+            # entram no cadastro (a tela manda a lista em cores_nao_salvar).
+            nao_salvar = p.get("cores_nao_salvar")
+            if isinstance(nao_salvar, list):
+                ignorar = {str(c).upper() for c in nao_salvar if c}
+                cores_limpas = [c for c in cores_limpas if c.upper() not in ignorar]
             cores_usadas = cores_limpas + carregar_cores_salvas()
             salvar_cores_arquivo(cores_usadas)
 
